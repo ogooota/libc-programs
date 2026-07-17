@@ -1,0 +1,9 @@
+#pragma once 
+
+#define FLAG_ENUMERATE_NONEMPTY_LINES 0x1
+#define FLAG_ENUMERATE_ALL_LINES 			0x2
+#define FLAG_DOLLARSIGN_AT_END				0x4
+#define FLAG_SUPPRESS_EMPTY_LINES			0x8
+#define FLAG_SHOW_TABS								0x10
+
+
