@@ -13,6 +13,8 @@
 
 #include "flags.h"
 
+#define LONG_FORMAT "%c%s %d %s %s %*ld %.12s %s\n"
+
 extern int flags;
 
 DIR *curr;
@@ -25,8 +27,8 @@ static int count_digits(long n)
 	int count = 0;
 	while (n)
 	{
-		count++;
 		n /= 10;
+		count++;
 	}
 
 	return count;
@@ -57,9 +59,62 @@ static int calc_alignment()
 	return max;
 }
 
+static char *get_groupid_name(gid_t gid, struct group *out)
+{
+	struct group grp;
+	struct group *res;
+
+	long grp_bufsize  = sysconf(_SC_GETGR_R_SIZE_MAX);
+
+	if (grp_bufsize == -1)
+	{
+		grp_bufsize = (long)pow(2, 14);
+	}
+
+	char *grp_namebuf = malloc((sizeof(char) * grp_bufsize) + 1);
+	if (grp_namebuf == NULL)
+	{
+		perror("malloc");
+		return NULL;
+	}
+
+	int s = getgrgid_r(gid, &grp, grp_namebuf, grp_bufsize, &res);
+	
+	if (res == NULL)
+	{
+		fprintf(stderr, "Could not get group ID\n");
+	}
+
+	return grp_namebuf;
+}
+
+static char get_mode_type(int mode)
+{
+	if (S_ISDIR(mode))
+	{
+		return 'd';
+	}
+
+	return '-';
+}
+
+static void modebuffer_fill(int mode, char *buf)
+{
+	buf[0] = (mode & S_IRUSR) ? 'r' : '-';
+	buf[1] = (mode & S_IWUSR) ? 'w' : '-';
+	buf[2] = (mode & S_IXUSR) ? 'x' : '-';
+
+	buf[3] = (mode & S_IRGRP) ? 'r' : '-';
+	buf[4] = (mode & S_IWGRP) ? 'w' : '-';
+	buf[5] = (mode & S_IXGRP) ? 'x' : '-';
+
+	buf[6] = (mode & S_IROTH) ? 'r' : '-';
+	buf[7] = (mode & S_IWOTH) ? 'w' : '-';
+	buf[8] = (mode & S_IXOTH) ? 'x' : '-';
+}
+
 static void withflags(int max_align)
 {
-	curr = opendir(".");
 	struct stat status;
 
 	while ((ent = readdir(curr)) != NULL)
@@ -73,91 +128,65 @@ static void withflags(int max_align)
 			return;
 		}
 
-		if (flags & FLAG_LONGFMT)
+		if (IS_SET(FLAG_ALL) && 
+		    !IS_SET(FLAG_LONGFMT))
 		{
-			if ((flags & FLAG_ALL) == 0 &&
+			write(1, name, namesz);
+			write(1, "  ", 2);
+		}
+
+		if (IS_SET(FLAG_LONGFMT))
+		{
+			if (!IS_SET(FLAG_ALL) &&
 			    name[0] == '.')
 			{
 				continue;
 			}
 
+			char 	      *grp_namebuf;
+			char 	      *last_mod_time;
+			char 	       type; 
+			char           modebuf[10];
+			mode_t 	       mode;      
+			int    	       nlinks;       
+			uid_t          uid;        
+			gid_t  	       gid;   	  
+			off_t 	       node_size;  
+			struct passwd *pw;
+			struct group   grp;
 
-			mode_t mode       = status.st_mode;
-			int nlinks        = status.st_nlink;
-			uid_t uid         = status.st_uid;
-			gid_t gid   	  = status.st_gid;
-			off_t node_size   = status.st_size;
-			long grp_bufsize  = sysconf(_SC_GETGR_R_SIZE_MAX);
-			struct passwd *pw = getpwuid(uid);
-			struct group grp;
-			struct group *res;
+			mode          = status.st_mode;
+			nlinks        = status.st_nlink;
+			uid           = status.st_uid;
+			gid   	      = status.st_gid;
+			node_size     = status.st_size;
+			pw 	      = getpwuid(uid);
+			last_mod_time = ctime(&status.st_mtime) + 4;
+			grp_namebuf   = get_groupid_name(gid, &grp);
+			type 	      = get_mode_type(mode);
 
-			char *last_mod_time = ctime(&status.st_mtime);
+			modebuffer_fill(mode, modebuf);
 
-			if (grp_bufsize == -1)
-			{
-				grp_bufsize = (long)pow(2, 14);
-			}
-
-			char *grp_namebuf = malloc((sizeof(char) * grp_bufsize) + 1);
-			if (grp_namebuf == NULL)
-			{
-				perror("malloc");
-				return;
-			}
-
-			int s = getgrgid_r(gid, &grp, grp_namebuf, grp_bufsize, &res);
-			
-			if (res == NULL)
-			{
-				fprintf(stderr, "Could not get group ID\n");
-				free(grp_namebuf);
-				return;
-			}
-
-			char modebuf[10];
-			char type;
-
-			if (S_ISREG(mode))
-			{
-				type = '-';
-			}
-
-			else if(S_ISDIR(mode))
-			{
-				type = 'd';
-			}
-
-			int i = 0;
-			memset(modebuf, 0, sizeof(modebuf));
-			
-			modebuf[i++] = (mode & S_IRUSR) ? 'r' : '-';
-			modebuf[i++] = (mode & S_IWUSR) ? 'w' : '-';
-			modebuf[i++] = (mode & S_IXUSR) ? 'x' : '-';
-
-			modebuf[i++] = (mode & S_IRGRP) ? 'r' : '-';
-			modebuf[i++] = (mode & S_IWGRP) ? 'w' : '-';
-			modebuf[i++] = (mode & S_IXGRP) ? 'x' : '-';
-
-			modebuf[i++] = (mode & S_IROTH) ? 'r' : '-';
-			modebuf[i++] = (mode & S_IWOTH) ? 'w' : '-';
-			modebuf[i++] = (mode & S_IXOTH) ? 'x' : '-';
-			
 			// Calcular o tamanho dos digitos de 
 			// node_size para poder saber a quanto alinhar
-			printf("%c%s %d %s %s %*ld %.12s %s\n", 
+			printf(LONG_FORMAT, 
 			       type, 
 			       modebuf, 
 			       nlinks, 
 			       pw->pw_name, 
-			       grp.gr_name, 
+			       grp_namebuf, 
 			       max_align, 
 			       node_size, 
-			       last_mod_time + 4, 
+			       last_mod_time, 
 			       name);
 
 			free(grp_namebuf);
 		}
+	}
+
+	if (!IS_SET(FLAG_LONGFMT))
+	{
+		write(1, "\n", 1);
 	}
 }
 
@@ -193,6 +222,7 @@ int main(int argc, char **argv)
 	}
 
 	int max_align = calc_alignment();
+
 	closedir(curr);
 
 	curr = opendir(default_path);

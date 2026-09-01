@@ -9,6 +9,8 @@ enum
 	FLAG_LONGFMT = (1 << 1),
 };
 
+#define IS_SET(flag) (flags & flag)
+
 int parse_flags(int argc, char **argv);
 
 #endif
