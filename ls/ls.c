@@ -98,19 +98,70 @@ static char get_mode_type(int mode)
 	return '-';
 }
 
+static const int mode_flags[] = {
+	S_IRUSR,
+        S_IWUSR,
+        S_IXUSR,
+
+        S_IRGRP,
+        S_IWGRP,
+        S_IXGRP,
+               
+        S_IROTH,
+        S_IWOTH,
+        S_IXOTH
+};
+
+static const char rwx[3] = {
+	'r', 'w', 'x'
+};
+
 static void modebuffer_fill(int mode, char *buf)
 {
-	buf[0] = (mode & S_IRUSR) ? 'r' : '-';
-	buf[1] = (mode & S_IWUSR) ? 'w' : '-';
-	buf[2] = (mode & S_IXUSR) ? 'x' : '-';
+	/**
+	 * Gostei da otimização. 
+	 * A primeira versão comentada 
+	 * é para quem não gosta de ler.
+	 * Já a segunda, é para quem gosta 
+	 * de ler um pouco demais.
+	 */
 
-	buf[3] = (mode & S_IRGRP) ? 'r' : '-';
-	buf[4] = (mode & S_IWGRP) ? 'w' : '-';
-	buf[5] = (mode & S_IXGRP) ? 'x' : '-';
+	int rwxi;
+	for (int i = 0; i < 9; i++)
+	{
+		rwxi = i % 3;
+		if (mode & mode_flags[i])
+		{
+			buf[i] = rwx[rwxi];
+		} 
+		else 
+		{
+			buf[i] = '-';
+		}
+	}
+	
+	/**
+	 * for (int i = 0; i < 9; i++)
+	 * {                                                         
+	 *	 buf[i] = (mode & mode_flags[i]) ? rwx[i % 3] : '-';      
+	 * }                                                         
+	 */
 
-	buf[6] = (mode & S_IROTH) ? 'r' : '-';
-	buf[7] = (mode & S_IWOTH) ? 'w' : '-';
-	buf[8] = (mode & S_IXOTH) ? 'x' : '-';
+	/**
+	 * Estratégia burra (respeitável):
+	 
+	 * buf[0] = (mode & S_IRUSR) ? 'r' : '-';
+	 * buf[1] = (mode & S_IWUSR) ? 'w' : '-';
+	 * buf[2] = (mode & S_IXUSR) ? 'x' : '-';
+	 
+	 * buf[3] = (mode & S_IRGRP) ? 'r' : '-';
+	 * buf[4] = (mode & S_IWGRP) ? 'w' : '-';
+	 * buf[5] = (mode & S_IXGRP) ? 'x' : '-';
+	 
+	 * buf[6] = (mode & S_IROTH) ? 'r' : '-';
+	 * buf[7] = (mode & S_IWOTH) ? 'w' : '-';
+	 * buf[8] = (mode & S_IXOTH) ? 'x' : '-';
+	 */
 }
 
 static void withflags(int max_align)
